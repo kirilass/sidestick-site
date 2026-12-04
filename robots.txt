@@ -1,0 +1,9 @@
+# Sidestick PRO, https://sidestick.pro
+# Search engines and AI assistants are welcome to read and cite these pages.
+User-agent: *
+Allow: /
+Disallow: /quiz/trial/
+Disallow: /admin/
+Disallow: /moderate/
+
+Sitemap: https://sidestick.pro/sitemap.xml
