@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src https://zkjoztfhhgtylkuwpggr.supabase.co https://frpgwgeytmksoqvjuntb.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1b1f22">
+<title>Admin · Sidestick PRO</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/B612Mono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="admin.css">
+<script src="supabase.js" defer></script>
+<script src="admin.js" defer></script>
+<script src="status.js" defer></script>
+<script src="actions.js" defer></script>
+<script src="moderation.js" defer></script>
+<script src="pilot.js" defer></script>
+<script src="log.js" defer></script>
+</head>
+<body>
+<!-- The owner's admin page (admin panel spec §3). Never linked from other pages. It holds no secrets: only the projects'
+     public addresses and publishable keys; every read and action is an admin_* server function, which refuses
+     everyone without an admins row and an authenticator-app second factor (aal2). The look is the MCDU display chosen
+     by the owner (docs/design/mockups/admin/admin-variant-A.html). -->
+<header class="top">
+  <div class="brand">SIDESTICK PRO<small>ADMIN</small></div>
+  <div class="server" role="group" aria-label="Server">
+    <span class="lb">Server</span>
+    <button type="button" class="srv" id="srv-dev" aria-pressed="false">DEV</button>
+    <button type="button" class="srv prodkey" id="srv-prod" aria-pressed="false">PROD</button>
+  </div>
+  <div class="who"><span id="who"></span><button type="button" class="link" id="sign-out" hidden>Sign out</button></div>
+</header>
+
+<div class="prodband" id="prodband" hidden><span class="m">PROD</span> Live pilots. Every action here changes real accounts.</div>
+
+<nav class="keys" id="keys" aria-label="Sections" hidden>
+  <a href="#status" data-section="status">Status</a>
+  <a href="#actions" data-section="actions">Actions <b class="m a" data-count="suggestions"></b></a>
+  <a href="#moderation" data-section="moderation">Moderation <b class="m a" data-count="moderation"></b></a>
+  <a href="#pilot" data-section="pilot">Pilot</a>
+  <a href="#log" data-section="log">Log</a>
+</nav>
+
+<main>
+  <section class="page narrow screen" id="screen-loading" aria-labelledby="h-loading">
+    <header class="sh"><h2 id="h-loading">Admin</h2></header>
+    <p class="empty lb">Loading…</p>
+  </section>
+
+  <section class="page narrow screen" id="screen-email" aria-labelledby="h-email" hidden>
+    <header class="sh"><h2 id="h-email">Sign in</h2></header>
+    <form class="form" id="email-form" novalidate>
+      <p class="note">This page is for the owner. Sign in with the email address of your account.</p>
+      <label for="email">Email</label>
+      <input class="field" id="email" type="email" autocomplete="email" aria-describedby="email-error" required>
+      <p class="ferr" id="email-error" hidden></p>
+      <div class="acts start">
+        <button type="submit" class="btn">Send code</button>
+        <button type="button" class="btn q" id="have-code">I already have a code</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="page narrow screen" id="screen-code" aria-labelledby="h-code" hidden>
+    <header class="sh"><h2 id="h-code">Email code</h2></header>
+    <form class="form" id="code-form" novalidate>
+      <p class="note" id="code-sent-to"></p>
+      <label for="code">Code from the email</label>
+      <input class="field" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" aria-describedby="code-error" required>
+      <p class="ferr" id="code-error" hidden></p>
+      <div class="acts start">
+        <button type="submit" class="btn">Sign in</button>
+        <button type="button" class="btn q" id="other-email">Use another email</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="page narrow screen" id="screen-factor" aria-labelledby="h-factor" hidden>
+    <header class="sh"><h2 id="h-factor">Authenticator</h2></header>
+    <form class="form" id="factor-form" novalidate>
+      <p class="note a">Authenticator code needed. Admin actions are refused until you enter it.</p>
+      <div id="enrol" hidden>
+        <p class="note">Scan this code with your authenticator app, or add it on this device. You do this once.</p>
+        <img id="qr" alt="QR code for the authenticator app" width="200" height="200" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">
+        <p class="links"><a id="otpauth" href="#">Add to an authenticator app on this device</a></p>
+        <p class="note">Or type this key by hand: <code class="id" id="secret"></code></p>
+      </div>
+      <label for="totp">6-digit code from the app</label>
+      <input class="field" id="totp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-describedby="totp-error" required>
+      <p class="ferr" id="totp-error" hidden></p>
+      <div class="acts start">
+        <button type="submit" class="btn">Confirm</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="page narrow screen" id="screen-refused" aria-labelledby="h-refused" hidden>
+    <header class="sh"><h2 id="h-refused">Not the owner</h2></header>
+    <p class="empty">This page is for the owner. This account cannot use it: sign out to use another one.</p>
+  </section>
+
+  <section class="page narrow screen" id="screen-retry" aria-labelledby="h-retry" hidden>
+    <header class="sh"><h2 id="h-retry">No connection</h2></header>
+    <p class="empty a" id="retry-reason"></p>
+    <p class="note">You are still signed in. Check the connection and try again.</p>
+    <div class="acts start"><button type="button" class="btn" id="retry">Try again</button></div>
+  </section>
+
+  <section class="page screen" id="screen-app" aria-labelledby="h-section" hidden>
+    <header class="sh"><h2 id="h-section"></h2><span class="sub" id="section-sub"></span></header>
+    <div id="main"></div>
+  </section>
+</main>
+
+<div class="scratch" id="scratch">
+  <span class="srvtag m" id="scratch-tag"></span>
+  <span class="msg" id="scratch-msg" role="status" aria-live="polite"></span>
+  <span class="lb m timer" id="scratch-timer" aria-hidden="true"></span>
+  <button type="button" class="btn" id="scratch-undo" hidden>Undo</button>
+</div>
+</body>
+</html>
