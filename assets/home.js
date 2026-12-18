@@ -1,436 +1,356 @@
 (() => {
-'use strict';
-window.cockpit = true;
 const root = document.documentElement;
-const $ = (s, e = document) => e && e.querySelector(s), $$ = (s, e = document) => (e ? [...e.querySelectorAll(s)] : []);
-const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t;
-const reduce = matchMedia('(prefers-reduced-motion: reduce)'), hover = matchMedia('(hover: hover)');
-const phoneMQ = matchMedia('(max-width: 700px), (max-width: 900px) and (orientation: portrait)');
-let tel = false;
-const nav = $('#nav'), mb = $('.menu-btn', nav);
-const menu = (open) => { nav.classList.toggle('open', open); mb.setAttribute('aria-expanded', String(open)); mb.setAttribute('aria-label', open ? 'Close menu' : 'Menu'); };
-if (mb) {
-mb.addEventListener('click', () => menu(!nav.classList.contains('open')));
-$$('#menu a', nav).forEach((a) => a.addEventListener('click', () => menu(false)));
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && nav.classList.contains('open')) { menu(false); mb.focus(); } });
+const sysReduce = matchMedia('(prefers-reduced-motion: reduce)');
+const still = () => sysReduce.matches || root.classList.contains('force-still');
+const shortMQ = matchMedia('(max-height: 520px), (max-width: 260px)');
+const short = () => shortMQ.matches;
+const tapeStill = () => still() || short();
+const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const themeMeta = $('meta[name="theme-color"]:not([media])'), NIGHT = themeMeta ? themeMeta.content : '#030d25';
+let ground = '', lightGround = '', themeNow = '';
+function setThemeColour(over, light) {
+if (!themeMeta) return;
+if (!ground) { ground = getComputedStyle(document.body).backgroundColor; const ls = $('.reveal[data-theme="light"]'); lightGround = ls ? getComputedStyle(ls).backgroundColor : ground; }
+const c = over ? NIGHT : light ? lightGround : ground;
+if (c !== themeNow) { themeMeta.content = c; themeNow = c; }
 }
-const chain = $('#chain'), hint = $('#hint');
-$$('.opt', chain).forEach((o) => o.addEventListener('click', () => {
-if (chain.classList.contains('done')) return;
-if (o.dataset.ok !== '1') o.classList.add('wrong');
-$('.opt[data-ok="1"]', chain).classList.add('right');
-chain.classList.add('done');
-hint.textContent = !tel ? 'The explanation is below.' : o.dataset.ok === '1' ? 'That is correct. The explanation is below.' : 'Not this time. The explanation is below.';
-$$('.opt', chain).forEach((x) => x.setAttribute('aria-disabled', 'true'));
+const nav = $('#nav'), mb = $('.menu-btn', nav), hero = $('.hero');
+const lightScene = $('.reveal[data-theme="light"]');
+const setNav = (hr = hero.getBoundingClientRect(), lr = lightScene && lightScene.getBoundingClientRect()) => {
+const over = hr.bottom > 68, open = nav.classList.contains('open');
+nav.classList.toggle('navy', over && !open);
+const light = !!lr && !over && lr.top <= 68 && lr.bottom > 68;
+if (light) nav.dataset.theme = 'light'; else delete nav.dataset.theme;
+nav.classList.toggle('solid', !over || scrollY > 24);
+setThemeColour(over && !open, light);
+};
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { ground = ''; setNav(); });
+addEventListener('resize', () => setNav()); setNav();
+mb.addEventListener('click', () => { const o = !nav.classList.contains('open'); nav.classList.toggle('open', o); mb.setAttribute('aria-expanded', o); mb.setAttribute('aria-label', o ? 'Close menu' : 'Menu'); setNav(); });
+$$('#menu a', nav).forEach(a => a.addEventListener('click', () => { nav.classList.remove('open'); mb.setAttribute('aria-expanded', 'false'); mb.setAttribute('aria-label', 'Menu'); setNav(); }));
+const chain = $('#chain'), hint = $('#hint'), stacked = matchMedia('(max-width: 1000px)');
+const mark = (o, word) => { const s = document.createElement('span'); s.className = 'vh'; s.textContent = `, ${word}`; o.append(s); };
+$$('.opt', chain).forEach(b => b.addEventListener('click', () => {
+if (chain.classList.contains('answered')) return;
+const ok = b.dataset.ok === '1', right = $('.opt[data-ok="1"]', chain);
+b.classList.add(ok ? 'right' : 'wrong');
+if (!ok) { right.classList.add('right'); mark(b, 'your answer, wrong'); }
+mark(right, ok ? 'your answer, right' : 'the right answer');
+chain.classList.add('answered');
+$$('.opt', chain).forEach(o => o.setAttribute('aria-disabled', 'true'));
+hint.textContent = 'Read why below.'; // the page never scrolls under the reader's thumb
 }));
-const P = $$('#pl button'), go = $('#go'), note = go && go.nextElementSibling, offer = go ? go.getAttribute('href') : '';
-const pick = (b) => {
-P.forEach((x) => { x.setAttribute('aria-checked', String(x === b)); x.tabIndex = x === b ? 0 : -1; });
-if (!go) return;
-go.textContent = `Continue with ${b.dataset.n}`;
-go.href = offer.replace(/12m$/, `${b.dataset.m}m`);
-note.textContent = `You pay ${b.dataset.p} now, then every ${b.dataset.m === '1' ? 'month' : b.dataset.n}. You can cancel at any time.`;
+$$('.refrow', chain).forEach(r => r.addEventListener('click', () => r.setAttribute('aria-expanded', r.getAttribute('aria-expanded') !== 'true')));
+$$('a[href="#try"]').forEach(a => a.addEventListener('click', () => {
+if (!chain.classList.contains('answered')) requestAnimationFrame(() => $('.opt', chain).focus({ preventScroll: true }));
+}));
+const SLOTS = [], T = [], S = [];
+const pad = k => { for (let n = 0; n < k; n++) SLOTS.push({ label: '', cls: 'tick' }); };
+pad(3);
+$$('#chapters > li').forEach((sl, k) => {
+if (k > 0) SLOTS.push({ label: '', cls: 'gap' });
+const sec = { name: sl.dataset.sec, q: +sl.dataset.q, a: T.length };
+$$('ul > li', sl).forEach(li => { T.push({ n: li.dataset.n, name: li.childNodes[1].textContent.trim(), k, slot: SLOTS.length }); SLOTS.push({ label: li.dataset.n, stop: true }); });
+sec.b = T.length - 1; S.push(sec);
+});
+pad(3);
+const END = T.length - 1;
+const slotAt = pos => { pos = Math.min(END, Math.max(0, pos)); const a = Math.min(END, Math.floor(pos)), b = Math.min(END, a + 1), f = pos - a; return T[a].slot + (T[b].slot - T[a].slot) * f; };
+function drum(el) {
+const ol = $('.drum', el); ol.textContent = '';
+const items = SLOTS.map((s, i) => { const li = document.createElement('li'); li.textContent = s.label; if (s.cls) li.className = s.cls; ol.append(li); return { li, at: i, chapter: !!s.stop }; });
+let mh = 0, mrad = 0, mstep = 0;
+addEventListener('resize', () => { mh = 0; });
+return pos => {
+if (!mh) {
+const oh = items.find(x => x.chapter).li.offsetHeight, hh = oh || 56;
+mrad = Math.max((hh / 2) / Math.tan(10 * Math.PI / 180), Math.min(el.clientHeight, 640) * .46);
+mstep = 2 * Math.atan((hh / 2) / mrad) * 180 / Math.PI; mh = oh;
+}
+const sp = slotAt(pos), rad = mrad, STEP = mstep;
+for (const { li, at, chapter } of items) {
+const a = (sp - at) * STEP;
+if (Math.abs(a) > 84) { li.style.opacity = 0; li.style.transform = 'none'; li.classList.remove('on'); continue; }
+li.style.transform = `perspective(900px) translateZ(${-rad}px) rotateX(${a}deg) translateZ(${rad}px)`;
+li.style.opacity = (1 - Math.abs(a) / 96).toFixed(3);
+li.classList.toggle('on', chapter && Math.abs(a) < STEP / 4);
+}
 };
-P.forEach((b, i) => {
-b.addEventListener('click', () => pick(b));
-b.addEventListener('keydown', (e) => {
-const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-if (!d) return;
-e.preventDefault();
-const n = P[(i + d + P.length) % P.length];
-pick(n); n.focus();
+}
+const heroTape = $('#hero-tape'), hero22 = drum(heroTape), AP = T.findIndex(t => t.n === '22'), DOORS = T.findIndex(t => t.n === '52');
+const line = $('.line', heroTape);
+let rolling = false;
+function rollHero() {
+if (still()) { hero22(AP); return; }
+const t0 = performance.now() + 350, D = 1500;
+rolling = true;
+const run = now => { const k = Math.min(1, Math.max(0, now - t0) / D); hero22(AP * (1 - Math.pow(1 - k, 4))); if (k < 1) requestAnimationFrame(run); else { rolling = false; descentFrame(); } };
+hero22(0); requestAnimationFrame(run);
+line.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 420, delay: D + 230, easing: 'cubic-bezier(.23, 1, .32, 1)', fill: 'backwards' });
+}
+if (navigator.connection && navigator.connection.saveData) root.classList.add('save-data');
+const descent = $('.descent'), photo = $('.hero-photo img'), heroWords = $('.hero .text');
+const sm = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+const descentPos = (y, span) => AP + (DOORS - AP) * sm((y / span - .1) / .75);
+function descentFrame(r) {
+if (still() || root.classList.contains('save-data')) { photo.style.transform = heroWords.style.transform = heroWords.style.opacity = ''; return; }
+r = r || descent.getBoundingClientRect(); const span = r.height - innerHeight;
+if (span <= 0 || r.bottom < 0) return;
+const p = Math.min(1, Math.max(0, -r.top / span));
+photo.style.transform = `scale(${(1 + .3 * sm(p)).toFixed(4)})`;
+heroWords.style.transform = `translateY(${(-60 * p).toFixed(1)}px)`;
+heroWords.style.opacity = Math.max(0, 1 - p * 2).toFixed(3);
+if (!rolling) hero22(descentPos(-r.top, span));
+}
+const rev = $('#how');
+const pulse = scope => $$('.hl', scope).forEach(h => { h.classList.remove('on'); void h.offsetWidth; h.classList.add('on'); });
+if ('IntersectionObserver' in window) {
+const io = new IntersectionObserver(es => es.forEach(e => {
+if (!e.isIntersecting) return;
+io.unobserve(e.target);
+if ($('.hl', e.target)) pulse(e.target);
+}), { rootMargin: '0px 0px -12% 0px', threshold: .15 });
+$$('.static li', rev).forEach(li => io.observe(li));
+}
+const pin = $('.pin', rev), film = $('.film', rev), fpl = $('.fpl', rev);
+const ac = $('.ac', fpl), flown = $('.flown', fpl), wps = $$('.wp', fpl), minis = $$('.mini p', rev), filmHl = $('.hl', film);
+const wide = matchMedia('(min-width: 701px)');
+let hlLit = false, a0 = 0, a1 = 0;
+const track = $('.track', fpl);
+function layoutFpl() {
+if (wide.matches) {
+a0 = wps[0].offsetTop + 11.5; a1 = wps[3].offsetTop + 11.5;
+for (const el of [track, flown]) { el.style.left = ''; el.style.width = ''; el.style.top = a0 + 'px'; el.style.bottom = 'auto'; el.style.height = (a1 - a0) + 'px'; }
+} else {
+a0 = wps[0].offsetLeft + 6.5; a1 = wps[3].offsetLeft + wps[3].offsetWidth - 6.5;
+for (const el of [track, flown]) { el.style.top = ''; el.style.bottom = ''; el.style.height = ''; el.style.left = a0 + 'px'; el.style.right = 'auto'; el.style.width = (a1 - a0) + 'px'; }
+}
+}
+addEventListener("resize", layoutFpl); addEventListener("load", layoutFpl); layoutFpl();
+function revealFrame(r) {
+if (root.classList.contains('save-data') || short()) return;
+r = r || pin.getBoundingClientRect(); if (r.bottom < -50 || r.top > innerHeight + 50) return;
+const p = Math.min(1, Math.max(0, -r.top / (r.height - innerHeight))), t = p * 3;
+const pan = t;
+film.style.transform = `translateX(${(-pan * 100).toFixed(2)}%)`;
+const c = a0 + (a1 - a0) * p - 12;
+if (wide.matches) { ac.style.transform = `translateY(${c.toFixed(1)}px)`; flown.style.transform = `scaleY(${p.toFixed(4)})`; }
+else { ac.style.transform = `translateX(${c.toFixed(1)}px) rotate(-90deg)`; flown.style.transform = `scaleX(${p.toFixed(4)})`; }
+const near = Math.round(t);
+wps.forEach((w, i) => { w.classList.toggle('on', i === near); w.classList.toggle('past', i < near); w.classList.toggle('at', i === near && Math.abs(t - near) < .2); });
+minis.forEach((m, i) => { const d = i - t; m.style.transform = `translateY(${(d * 70).toFixed(1)}px)`; m.style.opacity = Math.min(1, Math.max(0, 1 - Math.abs(d) * 1.8)).toFixed(3); });
+if (Math.abs(pan - 2) < .02 && !hlLit) { pulse(film); hlLit = true; }
+if (Math.abs(pan - 2) > .3 && hlLit) { hlLit = false; filmHl.classList.remove('on'); }
+}
+const ppPin = $('.pp-pin'), pair = $('.pp .pair'), BOX = JSON.parse(pair.dataset.boxes), ppBoxes = $$('.pp .box'), srcs = $$('.pp .srcs li');
+let boxSize = [];
+const measureBoxes = () => { boxSize = ppBoxes.map(b => [b.clientWidth, b.clientHeight]); };
+const place = (k, r) => { const box = ppBoxes[k], [W, H] = boxSize[k]; box.firstElementChild.style.transform = `translate(${(r[0] / 100 * W).toFixed(1)}px, ${(r[1] / 100 * H).toFixed(1)}px) scale(${(r[2] / 100 * W / 100).toFixed(4)}, ${(r[3] / 100 * H / 100).toFixed(4)})`; };
+function panelFrame(r) {
+if (root.classList.contains('save-data') || short()) return;
+r = r || ppPin.getBoundingClientRect(); if (r.bottom < -50 || r.top > innerHeight + 50) return;
+if (!boxSize.length || !boxSize[0][0]) measureBoxes();
+const t = Math.min(1, Math.max(0, -r.top / (r.height - innerHeight))) * 3, k = Math.min(2, Math.floor(t)), f = t - k;
+const mix = (a, b) => a.map((v, i) => v + (b[i] - v) * f);
+place(0, mix(BOX[k].photo, BOX[k + 1].photo)); place(1, mix(BOX[k].drawn, BOX[k + 1].drawn));
+const on = Math.round(t); srcs.forEach((l, i) => l.classList.toggle('on', i === on));
+}
+const remeasure = () => { measureBoxes(); panelFrame(); };
+addEventListener('load', remeasure); addEventListener('resize', remeasure); $$('.pp img').forEach(i => i.addEventListener('load', remeasure));
+const feats = $$('.flist .feat-i'), slides = $$('.fframe .slide'), fbox = $('.idx .rb');
+let fcur = -1;
+function featFrame(tops = feats.map(li => li.getBoundingClientRect().top)) {
+let k = 0; const mid = innerHeight / 2;
+tops.forEach((t, i) => { if (t < mid) k = i; });
+if (k === fcur) return;
+const down = k > fcur; fcur = k;
+feats.forEach((li, i) => li.classList.toggle('on', i === k));
+slides.forEach((sl, i) => { sl.classList.toggle('on', i === k); sl.classList.toggle('up', i !== k && down && i < k); });
+fbox.style.transform = `translateY(${k * 100}%)`;
+}
+addEventListener('resize', () => featFrame()); featFrame();
+const devs = $('.acct .devs'), dlink = $('.link', devs);
+if ('IntersectionObserver' in window && devs) {
+const io2 = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; io2.disconnect(); if (dlink) dlink.style.setProperty('--len', dlink.offsetWidth + 'px'); devs.classList.add('in'); }), { threshold: .4 });
+io2.observe(devs);
+} else if (devs) devs.classList.add('in');
+const picks = $$('.picks .pick'), ring = $('.picks .ring'), cn = $('.chosen .cn'), cn2 = $('.chosen .cn2'), sub = $('.chosen a.sub');
+let curPick = picks.find(p => p.getAttribute('aria-checked') === 'true');
+const evenPicks = () => { picks.forEach(p => { p.style.minHeight = ''; }); const h = Math.max(...picks.map(p => p.offsetHeight)); picks.forEach(p => { p.style.minHeight = h + 'px'; }); };
+const placeRing = () => { if (!curPick) return; ring.style.transform = `translateY(${curPick.offsetTop}px)`; ring.style.height = curPick.offsetHeight + 'px'; };
+const choose = p => { curPick = p; picks.forEach(x => { x.setAttribute('aria-checked', x === p); x.tabIndex = x === p ? 0 : -1; }); placeRing(); cn.textContent = `${p.dataset.name}, ${p.dataset.price}`; if (cn2) cn2.textContent = p.dataset.name; if (sub) sub.href = sub.getAttribute('href').replace(/plan=\w+$/, `plan=${p.dataset.m}m`); };
+picks.forEach((p, i) => {
+p.tabIndex = p === curPick ? 0 : -1;
+p.addEventListener('click', () => choose(p));
+p.addEventListener('keydown', e => { const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); const n = picks[(i + d + picks.length) % picks.length]; choose(n); n.focus(); });
 });
-});
-if (P.length) pick(P.find((b) => b.getAttribute('aria-checked') === 'true') || P[P.length - 1]);
-const live = new Set();
-let last = 0, raf = 0;
-const wake = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } };
-const tick = (n) => { const dt = Math.min(.05, (n - last) / 1000); last = n; for (const s of [...live]) s.step(dt); raf = live.size ? requestAnimationFrame(tick) : 0; };
-const spring = (resp, draw) => {
-const w = 2 * Math.PI / resp;
-const s = { x: null, v: 0, to: 0, draw,
-go(n) { if (s.x === null) { s.x = s.to = n; draw(n); return; } if (n === s.to) return; s.to = n; live.add(s); wake(); },
-set(n) { live.delete(s); s.x = s.to = n; s.v = 0; draw(n); },
-step(dt) {
-while (dt > 0) { const h = Math.min(dt, .008); s.v += (w * w * (s.to - s.x) - 2 * w * s.v) * h; s.x += s.v * h; dt -= h; }
-if (Math.abs(s.to - s.x) < .0008 && Math.abs(s.v) < .008) { s.x = s.to; s.v = 0; live.delete(s); }
-draw(s.x);
-} };
-return s;
+const layoutPicks = () => { evenPicks(); placeRing(); };
+addEventListener('resize', layoutPicks); addEventListener('load', layoutPicks); if (document.fonts) document.fonts.ready.then(layoutPicks); layoutPicks();
+const more6 = $('.plans .more6');
+if (more6) more6.addEventListener('click', () => { const full = more6.closest('.full'); full.classList.add('all'); more6.setAttribute('aria-expanded', 'true'); const first = $('.incl .extra', full); if (first) { first.tabIndex = -1; first.focus({ preventScroll: true }); } });
+const faqIx = $('.faq-ix'), faqItems = $$('.faq-list details');
+if (faqIx && faqItems.length) {
+const QA = faqItems.map(d => [d.querySelector('summary').textContent.trim(), d.querySelector('p').innerHTML]);
+faqIx.innerHTML = `<div class="qsw"><span class="mk" aria-hidden="true"></span><ul class="qs" role="tablist" aria-label="Questions" aria-orientation="vertical">${QA.map((q, i) => `<li role="presentation"><button type="button" role="tab" id="faq-t${i}" aria-controls="faq-panel" aria-selected="${!i}" tabindex="${i ? -1 : 0}">${q[0]}</button></li>`).join('')}</ul></div>` +
+`<div class="panel" id="faq-panel" role="tabpanel" aria-labelledby="faq-t0" tabindex="0"><div class="pg"><h3>${QA[0][0]}</h3><p>${QA[0][1]}</p></div></div>`;
+faqIx.hidden = false;
+const tabs = $$('button', faqIx), mk = $('.mk', faqIx), panel = $('.panel', faqIx), pg = $('.pg', faqIx);
+let qi = 0;
+const mark = () => { const b = tabs[qi]; mk.style.transform = `translateY(${b.parentNode.offsetTop}px)`; mk.style.height = b.offsetHeight + 'px'; };
+const show = (i, focus) => {
+if (i === qi) return; const dir = focus ? '' : i > qi ? 'from-down' : 'from-up'; qi = i;
+tabs.forEach((t, k) => { t.setAttribute('aria-selected', k === i); t.tabIndex = k === i ? 0 : -1; });
+panel.setAttribute('aria-labelledby', tabs[i].id); mark();
+pg.className = 'pg'; pg.innerHTML = `<h3>${QA[i][0]}</h3><p>${QA[i][1]}</p>`; void pg.offsetWidth; if (dir) pg.classList.add(dir);
+if (focus) tabs[i].focus();
 };
-const cam = $('#cam'), soft = $('#soft'), dim = $('#dim'), shade = $('#world .shade');
-const W = { v: 1, z: 1.01, s: 0, d: 0 };
-let px = 0, py = 0, intro = false;
-const paint = () => {
-if (!on) return;
-const h = cam.offsetHeight, H = innerHeight;
-cam.style.transform = `translate3d(${(px * -10).toFixed(1)}px,${(-(h - H) * W.v - py * 8).toFixed(1)}px,0) scale(${W.z.toFixed(4)})`;
-soft.style.opacity = W.s.toFixed(3);
-dim.style.opacity = W.d.toFixed(3);
+tabs.forEach((t, i) => {
+t.addEventListener('click', () => show(i));
+t.addEventListener('keydown', e => { const d = { ArrowDown: 1, ArrowUp: -1, ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); show((qi + d + tabs.length) % tabs.length, true); } if (e.key === 'Home') show(0, true); if (e.key === 'End') show(tabs.length - 1, true); });
+});
+addEventListener('resize', mark); addEventListener('load', mark); mark();
+}
+const closeSec = $('#close'), dawn = $('.dawn', closeSec);
+function dawnFrame(r) {
+if (root.classList.contains('save-data')) return;
+r = r || closeSec.getBoundingClientRect(); if (r.top > innerHeight || r.bottom < 0) return;
+const p = Math.min(1, Math.max(0, (innerHeight - r.top) / (r.height + innerHeight * .3)));
+dawn.style.opacity = (p * p).toFixed(3);
+}
+const sec = $('#topics'), ro = $('#readout'), cnt = $('#tape-count'), N = S.length;
+const CODES = { 'Systems': 'ATA chapters, <span class="code">21</span> to <span class="code">70</span>', 'Limitations': 'FCOM part <span class="code">LIM</span>', 'Procedures': 'FCOM part <span class="code">PRO</span>', 'Weather': 'EASA ATPL subject <span class="code">050</span>', 'General aviation': 'Codes: <span class="code">PERF</span>, <span class="code">ATC</span>, <span class="code">ABBR</span>, <span class="code">MATH</span>', 'ATPL revision': 'EASA ATPL subject numbers' };
+const num = n => n.toLocaleString('en-GB').replace(',', ' ');
+const LEN = [], CUM = [0], KN = [];
+const layoutTape = () => {
+const ph = innerWidth <= 900 ? .75 : 1;
+S.forEach((s, k) => { LEN[k] = Math.round(Math.max(180, 22 * (s.b - s.a + 1)) * ph); CUM[k + 1] = CUM[k] + LEN[k]; });
+if (!tapeStill()) sec.style.height = `calc(100svh + ${CUM[S.length]}px)`; else sec.style.height = '';
+KN.length = 0;
+S.forEach((s, k) => { const n = s.b - s.a + 1; for (let j = 0; j < n; j++) KN.push([CUM[k] + LEN[k] * (.12 + (n > 1 ? .62 * j / (n - 1) : 0)), s.a + j]); });
+sec.dataset.stops = JSON.stringify(CUM);
 };
-const cs = { v: spring(1.15, (x) => { W.v = x; paint(); }), z: spring(1.1, (x) => { W.z = x; paint(); }), s: spring(.7, (x) => { W.s = x; paint(); }), d: spring(.7, (x) => { W.d = x; paint(); }) };
-const mx = spring(1.1, (x) => { px = x; paint(); }), my = spring(1.1, (x) => { py = x; paint(); });
-const words = $$('#words li'), dots = $$('#dots i'), film = $('#how .film');
-const sHow = spring(.6, (t) => {
-film.style.transform = `translate3d(${-t * 100}%,0,0)`;
-words.forEach((w, i) => { const d = i - t; w.style.opacity = cl(1 - Math.abs(d) * 2); w.style.transform = `translate3d(0,${d * 46}px,0)`; });
-const k = Math.round(t); dots.forEach((x, i) => x.classList.toggle('on', i === k));
-});
-const BX = [[11.5, 82, 15, 12], [30.6, 82, 18, 12], [51.5, 82, 18, 12], [74, 82, 15, 12]];
-const bx = $('#sch .bx'), bq = $$('#panel .bt polygon');
-const sPan = spring(.6, (t) => {
-t = cl(t, 0, 3); const k = Math.min(2, Math.floor(t)), f = t - k, on = Math.round(t);
-bq.forEach((e, i) => e.classList.toggle('on', i % 4 === on));
-const r = BX[k].map((v, i) => mix(v, BX[k + 1][i], f));
-if (bx) bx.style.cssText = `left:${r[0]}%;top:${r[1]}%;width:${r[2]}%;height:${r[3]}%`;
-});
-let boxTimer = 0, box = 0;
-const boxes = (run) => { clearInterval(boxTimer); if (run) { box = 0; sPan.go(0); boxTimer = setInterval(() => { box = (box + 1) % 4; sPan.go(box); }, 1900); } else if (reduce.matches) sPan.set(0); };
-const drum = $('#drum'), rows = $$('li', drum), nm = $('#sec .nm'), ct = $('#sec .ct');
-const STOPS = (drum ? drum.dataset.stops : '0,0,0').split(',').map(Number);
-let rowH = 0, row = -1;
-const sTape = spring(1.15, (t) => {
-rowH = rowH || rows[0].offsetHeight;
-drum.style.transform = `translate3d(0,${(-t * rowH).toFixed(1)}px,0)`;
-const k = cl(Math.round(t), 0, rows.length - 1);
-if (k === row) return;
-if (rows[row]) rows[row].classList.remove('on');
-rows[k].classList.add('on'); row = k;
-const r = rows[k].dataset, n = +r.k;
-nm.textContent = r.sec;
-ct.textContent = `${n} topic${n > 1 ? 's' : ''}, ${(+r.sq).toLocaleString('en-GB').replace(',', '\u00a0')} questions`;
-});
-const proof = $$('#proof li'), pdots = $$('#trust .dots i');
-const sProof = spring(.6, (t) => {
-proof.forEach((e, i) => { const d = i - t; e.style.opacity = cl(1 - Math.abs(d) * 2.2); e.style.transform = `translate3d(0,${d * 34}px,0)`; });
-pdots.forEach((e, i) => e.classList.toggle('on', i === Math.round(t)));
-});
-const foot = $('body > footer');
-const hz = $('#hz'), hzImg = $('img', hz), endTx = $('#end .tx'), endCta = $('#end .cta'), endFree = $('#end .free');
-const MARGIN = 22;
-const lift = () => {
-const want = Math.max(0, foot.offsetHeight - 90);
-if (!hzImg || !endTx || !endCta) return [0, -want, 0];
-const bw = hzImg.offsetWidth, bh = hzImg.offsetHeight, nw = hzImg.naturalWidth || +hzImg.getAttribute('width'), nh = hzImg.naturalHeight || +hzImg.getAttribute('height');
-const k = Math.max(bw / nw, bh / nh), iw = nw * k, ih = nh * k;
-const [ox, oy] = getComputedStyle(hzImg).objectPosition.split(' ').map((v, i) => (/%$/.test(v) ? parseFloat(v) / 100 : i ? 1 : .5));
-const left = hz.offsetLeft + hzImg.offsetLeft + (bw - iw) * ox, top = hz.offsetTop + hzImg.offsetTop + (bh - ih) * oy;
-const shown = endFree && endFree.offsetHeight ? endFree : endCta;
-const x = endTx.offsetLeft + Math.min(endCta.offsetLeft, shown.offsetLeft);
-const edge = top + ih * (.6034 + .0975 * cl((x - left) / iw));
-const low = (e) => endTx.offsetTop + e.offsetTop + e.offsetHeight;
-const room = edge - low(endCta) - MARGIN;
-const head = ($('.bar', nav) || nav).getBoundingClientRect().bottom;
-const rise = cl(want - room, 0, Math.max(0, endTx.offsetParent.getBoundingClientRect().top + endTx.offsetTop - head - 12));
-return [Math.max(0, low(shown) + MARGIN - edge), -Math.min(want, room + rise), rise];
+const tapePos = y => {
+if (y <= KN[0][0]) return KN[0][1];
+for (let i = 1; i < KN.length; i++) if (y <= KN[i][0]) { const [y0, p0] = KN[i - 1], [y1, p1] = KN[i]; return p0 + (p1 - p0) * (y - y0) / (y1 - y0); }
+return KN[KN.length - 1][1];
 };
-const sFoot = spring(.6, (t) => {
-foot.style.transform = `translateY(${((1 - t) * 101).toFixed(2)}%)`;
-const [y0, y1, r] = lift(), y = mix(y0, y1, t);
-if (hz) { hz.style.translate = `0 ${y.toFixed(1)}px`; hz.style.setProperty('--sh', `${Math.max(0, y).toFixed(1)}px`); }
-if (endTx) endTx.style.transform = r && t > 0 ? `translate3d(0,${(-t * r).toFixed(1)}px,0)` : '';
-if (endFree) endFree.style.opacity = t > 0 ? cl(1 - t * 1.4).toFixed(3) : '';
+S.forEach((s, k) => {
+const n = s.b - s.a + 1;
+ro.insertAdjacentHTML('beforeend', `<div class="t"><p class="sec"><b>${k + 1} of ${N}</b> · ${n === 1 ? '1 topic' : n + ' topics'}</p><p class="name">${s.name}</p>` +
+`<p class="meta"><span class="qn"><b>${num(s.q)}</b> questions</span><span>${CODES[s.name] || ''}</span></p>` +
+`<p class="tops">${T.slice(s.a, s.b + 1).map((t, j) => `<span data-i="${s.a + j}">${t.name.replace(/, /g, ' / ')}</span>`).join('')}</p>` +
+`<p class="steps">${S.map((x, j) => `<i class="${j === k ? 'on' : ''}"></i>`).join('')}</p></div>`);
 });
-const SC = [
-{ id: 'top', w: () => [1, 1.01, 0, 0] },
-{ id: 'how', n: 5, go: (k) => sHow.go(k), w: (k) => [1, 1.08 + k * .02, 1, .28] },
-{ id: 'panel', w: () => [0, 1.05, 1, .3] },
-{ id: 'try', w: () => [.02, 1.05, 1, .28] },
-{ id: 'topics', n: 3, go: (k) => sTape.go(STOPS[k]), w: () => [.4, 1.05, 1, .2] },
-{ id: 'trust', n: 3, go: (k) => sProof.go(k), w: () => [.4, 1.05, 1, .5] },
-{ id: 'ins', w: () => [.12, 1.08, 1, .42] },
-{ id: 'plans', w: () => [.02, 1.08, 1, .45] },
-{ id: 'faq', w: () => [1, 1.1, 1, .5] },
-{ id: 'end', n: 2, go: (k) => { sFoot.go(k); if (sFoot.x === sFoot.to) sFoot.draw(sFoot.x); }, w: () => [1, 1.05, 1, .4] }, // drawn again at rest: the sizes may have changed
-].map((s) => ({ ...s, n: s.n || 1, el: document.getElementById(s.id) })).filter((s) => s.el);
-const STOP = SC.flatMap((s, i) => Array.from({ length: s.n }, (_, k) => [i, k]));
-const main = $('#main');
-let on = false, at = -1, now = 0, H = innerHeight;
-const layout = () => {
-H = innerHeight;
-let y = 0;
-for (const s of SC) { s.h = Math.round(H * .6); s.y = y; s.len = s.h * s.n; y += s.len; }
-main.style.height = `${y + H}px`;
+layoutTape(); addEventListener('resize', layoutTape);
+const reads = $$('.t', ro), tops = $$('.tops span', ro), topics = drum($('#topics-tape'));
+const ctr = $('.ctr', ro), digits = $('.digits', ctr), cols = [];
+for (let i = 0; i < 4; i++) {
+if (i === 1) { const g = document.createElement('span'); g.className = 'gap'; digits.append(g); }
+const c = document.createElement('span'); c.className = 'col'; c.innerHTML = Array.from({ length: 10 }, (_, d) => `<span>${d}</span>`).join(''); digits.append(c); cols.push(c);
+}
+function counter(s) {
+const v = String(s.q).padStart(4, '0'); ctr.dataset.value = s.q;
+const t = reads[S.indexOf(s)], st = t && $('.steps', t);
+ctr.style.transform = st && !matchMedia('(min-width: 901px)').matches ? `translateY(${st.offsetTop + st.offsetHeight + 14}px)` : '';
+cols.forEach((c, i) => { c.style.transform = `translateY(${-(+v[i])}em)`; const hide = (i === 0 && s.q < 1000) || (i === 1 && s.q < 100); c.classList.toggle('off', hide); if (i === 0) $('.gap', digits).classList.toggle('off', hide); });
+}
+counter(S[0]);
+if (document.fonts) document.fonts.ready.then(() => counter(S[Math.max(0, lastSec)]));
+let last = -2, lastSec = -1, lit = -1;
+function follow() { const el = tops[lit], box = el.parentNode, over = box.scrollHeight > box.clientHeight + 1; box.classList.toggle('clip', over); if (over) box.scrollTop = el.offsetTop - box.clientHeight / 2 + el.offsetHeight / 2; }
+function tapeFrame(r) {
+r = r || sec.getBoundingClientRect(); if (r.bottom < -50 || r.top > innerHeight + 50) return;
+const y = Math.min(CUM[N] - 1e-3, Math.max(0, -r.top));
+let k = 0; while (k < N - 1 && y >= CUM[k + 1]) k++;
+const f = (y - CUM[k]) / LEN[k], nx = S[k + 1];
+const pos = tapePos(y);
+topics(pos);
+const near = Math.round(pos), shown = f > .9 && nx ? k + 1 : k;
+if (shown !== last) { reads.forEach((el, i) => { el.classList.toggle('on', i === shown); el.classList.toggle('up', i < shown); }); last = shown; }
+if (T[near].k !== lastSec) { lastSec = T[near].k; cnt.textContent = `Section ${lastSec + 1} of ${N}`; counter(S[lastSec]); }
+if (near !== lit) { tops.forEach(el => el.classList.toggle('lit', +el.dataset.i === near)); lit = near; follow(); }
+}
+const SCENES = [
+{ el: descent, on: () => !root.classList.contains('save-data') && !rolling, pos: descentPos },
+{ el: pin, on: () => !root.classList.contains('save-data') && !short(), pos: (y, span) => 3 * y / span },
+{ el: ppPin, on: () => !root.classList.contains('save-data') && !short(), pos: (y, span) => 3 * y / span },
+{ el: sec, on: () => !tapeStill(), span: () => CUM[N], pos: y => tapePos(y) },
+];
+const pick = (p, dir, eps = 1e-3) => { const lo = Math.floor(p + eps), hi = Math.ceil(p - eps); return hi <= lo ? null : dir > 0 ? hi : dir < 0 ? lo : p - lo < hi - p ? lo : hi; };
+const spring = (t, response) => { const w = 2 * Math.PI / response; return 1 - (1 + w * t) * Math.exp(-w * t); };
+let userAt = -1e9, touching = false, held = false, dir = 0, prevY = scrollY, quiet = 0, glide = 0;
+const stopGlide = () => { if (glide) cancelAnimationFrame(glide); glide = 0; };
+const input = () => { userAt = performance.now(); stopGlide(); clearTimeout(quiet); };
+const own = () => performance.now() - userAt < 4000; // the scroll still follows the reader's own input (iOS momentum runs ~3 s)
+const later = () => { clearTimeout(quiet); quiet = setTimeout(settle, 160); };
+addEventListener('wheel', input, { passive: true });
+addEventListener('touchstart', () => { touching = true; input(); }, { passive: true });
+addEventListener('touchmove', () => { userAt = performance.now(); }, { passive: true });
+const lift = e => { if (!e.touches.length) { touching = false; later(); } };
+addEventListener('touchend', lift, { passive: true }); addEventListener('touchcancel', lift, { passive: true });
+addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') held = true; input(); }, { passive: true });
+addEventListener('pointerup', () => { if (held) { held = false; if (own()) later(); } }, { passive: true });
+addEventListener('keydown', e => { stopGlide(); if (/^(Arrow(Up|Down)|Page(Up|Down)|Home|End| )$/.test(e.key)) userAt = performance.now(); });
+addEventListener('scroll', () => {
+const y = scrollY;
+if (glide) { prevY = y; return; }
+if (y !== prevY) { if (own()) dir = Math.sign(y - prevY); prevY = y; }
+if (own() && !touching) later();
+}, { passive: true });
+function settle() {
+quiet = 0;
+if (still() || touching || held || glide) return;
+const y = scrollY;
+for (const s of SCENES) {
+if (!s.on()) continue;
+const r = s.el.getBoundingClientRect(), span = s.span ? s.span() : r.height - innerHeight, at = -r.top;
+if (!(span > 0) || at <= 0 || at >= span) continue;
+const p = s.pos(at, span), eps = Math.max(1e-3, Math.abs(s.pos(Math.min(span, at + 1.5), span) - s.pos(Math.max(0, at - 1.5), span)) / 2);
+const want = pick(p, dir, eps);
+if (want === null) return;
+const up = want > p;
+let a = 0, b = span;
+for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (up ? s.pos(m, span) >= want - 1e-6 : s.pos(m, span) > want + 1e-6) b = m; else a = m; }
+glideTo(y + (up ? b : a) - at);
+return;
+}
+}
+function glideTo(to) {
+const from = scrollY, d = to - from;
+if (Math.abs(d) < 1) return;
+if (sysReduce.matches) { scrollTo(0, to); return; } // Reduce Motion: the page rests on the point at once
+const response = Math.min(.55, .3 + Math.abs(d) / 1600), t0 = performance.now();
+let set = from;
+const step = now => {
+if (Math.abs(scrollY - set) > 2) { glide = 0; return; } // the reader moved the page: it is theirs again
+const k = spring((now - t0) / 1000, response), done = Math.abs(d) * (1 - k) < .5;
+set = done ? to : from + d * k; scrollTo(0, set);
+glide = done ? 0 : requestAnimationFrame(step);
 };
-const pos = (i, k) => SC[i].y + SC[i].h * (k + .5);
-const inner = (s) => s && s.el.hasAttribute('data-inner') && s.el.scrollHeight - s.el.clientHeight >= 48;
-const room = (d) => { const s = SC[at]; if (!inner(s)) return false; const b = s.el; return d > 0 ? b.scrollTop + b.clientHeight < b.scrollHeight - 40 : b.scrollTop > 40; };
-const show = (i, from) => {
-const prev = at; at = i;
-SC.forEach((s, j) => { s.el.classList.toggle('on', j === i); s.el.classList.toggle('past', j < i); s.el.classList.toggle('next', j > i); });
-boxes(SC[i].id === 'panel' && !reduce.matches);
-if (inner(SC[i])) SC[i].el.scrollTop = prev > i && from !== 'link' ? SC[i].el.scrollHeight : 0;
-shade.style.opacity = i < 2 ? 1 : i === SC.length - 1 ? 0 : .3;
-};
-let fr = 0, via = '';
+glide = requestAnimationFrame(step);
+}
+let raf = 0, live = false;
 const frame = () => {
-fr = 0;
-if (!on) return;
-const y = Math.max(0, scrollY);
-let i = at < 0 ? 0 : at;
-while (i < SC.length - 1 && y >= SC[i + 1].y) i++;
-while (i > 0 && y < SC[i].y - 14) i--;
-if (i !== at) show(i, via);
-via = '';
-const s = SC[i];
-let k = 0;
-if (s.n > 1) { const r = (y - s.y) / s.h; k = cl(Math.floor(r), 0, s.n - 1); if (s.k !== undefined && k === s.k - 1 && r > s.k - 10 / s.h) k = s.k; s.k = k; }
-SC.forEach((q, j) => { if (q.go) q.go(j === i ? k : j < i ? q.n - 1 : 0); if (j !== i) q.k = undefined; });
-now = STOP.findIndex((p) => p[0] === i && p[1] === k);
-root.dataset.scene = s.id;
-root.dataset.step = String(now);
-const w = s.w(k);
-if (!intro) cs.v.go(w[0]);
-cs.z.go(w[1]); cs.s.go(w[2]); cs.d.go(w[3]);
+raf = 0;
+const run = !still(), rest = short();
+const hr = hero.getBoundingClientRect(), lr = lightScene && lightScene.getBoundingClientRect(), ft = feats.map(li => li.getBoundingClientRect().top);
+const dr = run && descent.getBoundingClientRect(), cr = run && closeSec.getBoundingClientRect();
+const pr = run && !rest && pin.getBoundingClientRect(), ppr = run && !rest && ppPin.getBoundingClientRect(), tr = run && !rest && sec.getBoundingClientRect();
+setNav(hr, lr); featFrame(ft);
+if (!run) return;
+descentFrame(dr); if (!rest) { revealFrame(pr); panelFrame(ppr); tapeFrame(tr); } dawnFrame(cr);
 };
-const ask = () => { if (!fr) fr = requestAnimationFrame(frame); };
-addEventListener('scroll', ask, { passive: true });
-const LOCK = 820;
-let busy = 0, queued = 0, qt = 0;
-const jump = (i, k, from = '') => { via = from; scrollTo({ top: pos(i, k), behavior: 'instant' }); frame(); };
-const step = (d, wait = false) => {
-const t = performance.now();
-if (t < busy) { if (wait) { queued = d; clearTimeout(qt); qt = setTimeout(() => { const q = queued; queued = 0; if (q) step(q); }, busy - t + 10); } return false; }
-const n = cl(now + d, 0, STOP.length - 1);
-if (n === now) return false;
-busy = t + LOCK;
-jump(...STOP[n]);
-return true;
-};
-let wt = 0, hist = [], g0 = 0, rise = 0, dip = 0, ups = 0, sum = 0, mode = '', used = 0, ld = 0, la = 0;
-const rate = (T, from, to) => {
-const lo = T - from, hi = T - to;
-let s = 0;
-for (const h of hist) { const o = Math.min(hi, h.t) - Math.max(lo, h.t - h.g); if (o > 0) s += h.a * o / h.g; }
-return s / (from - to);
-};
-addEventListener('wheel', (e) => {
-if (!on || e.ctrlKey) return;
-const u = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? innerHeight : 1, dy = e.deltaY * u, dx = e.deltaX * u;
-if (Math.abs(dx) > Math.abs(dy)) return;
-e.preventDefault();
-const a = Math.abs(dy), d = Math.sign(dy);
-if (!d) return;
-const t = performance.now(), T = e.timeStamp, gap = T - wt;
-wt = T;
-let fresh = gap > 700 || d !== ld || (t > busy && gap > 170 && a >= Math.max(40, la * .98));
-const pa = la;
-ld = d; la = a;
-if (pa >= 8 && a < pa * .3) { dip = T; ups = 0; } else ups = a > pa ? ups + 1 : 0;
-hist.push({ t: T, a, g: cl(gap, 4, 700) });
-while (hist[0].t - hist[0].g < T - 1000 && hist.length > 1) hist.shift();
-if (!fresh && t > busy && T - g0 > 320) {
-const nw = rate(T, 80, 0), old = rate(T, 320, 80), top = (from, to) => Math.max(0, ...hist.filter((h) => h.t > T - from && h.t - h.g < T - to).map((h) => h.a));
-rise = a > pa && nw > .5 && nw > old * 1.2 + .25 && a > top(320, 80) * 1.2 + 1 ? rise + 1 : 0;
-if (rise >= 2 || (T - dip < 400 && ups >= 3 && a >= 20) || (t - used > 1500 && nw > 2.5 && nw > old * .98)) fresh = true;
-} else rise = 0;
-if (fresh) { g0 = T; hist = [{ t: T, a, g: cl(gap, 4, 700) }]; rise = 0; dip = 0; ups = 0; sum = 0; mode = room(d) ? 'in' : 'step'; used = 0; }
-if (mode === 'in') { if (room(d)) SC[at].el.scrollBy({ top: dy, behavior: a > 40 ? 'smooth' : 'instant' }); return; }
-sum += dy;
-if (!used && Math.abs(sum) > 14 && step(d)) used = t;
-}, { passive: false });
-addEventListener('keydown', (e) => {
-if (!on || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
-const tg = e.target, edit = tg.closest && tg.closest('input, textarea, select, [contenteditable]');
-if (edit) return;
-const press = tg.closest && tg.closest('button, a, summary, [role="radio"]');
-if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); busy = 0; const n = e.key === 'Home' ? 0 : STOP.length - 1; if (n !== now) { busy = performance.now() + LOCK; jump(...STOP[n]); } return; }
-const d = { ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1 }[e.key] || (e.key === ' ' && !press ? (e.shiftKey ? -1 : 1) : 0);
-if (!d) return;
-e.preventDefault();
-if (room(d)) SC[at].el.scrollBy({ top: d * innerHeight * .5, behavior: 'smooth' });
-else step(d, true);
-});
-const ALIAS = { '#features': '#ins' };
-const sceneOf = (hash) => SC.findIndex((s) => `#${s.id}` === (ALIAS[hash] || hash));
-addEventListener('click', (e) => {
-if (!on || e.defaultPrevented || e.button) return;
-const a = e.target.closest && e.target.closest('a[href^="#"]');
-if (!a) return;
-const h = a.getAttribute('href'), i = sceneOf(h);
-if (i < 0) return;
-e.preventDefault();
-history.replaceState({ y: scrollY }, '');
-busy = performance.now() + LOCK;
-jump(i, 0, 'link');
-history.pushState({ y: scrollY }, '', h);
-});
-addEventListener('popstate', (e) => {
-if (!on) return;
-const y = e.state && typeof e.state.y === 'number' ? e.state.y : null;
-if (y !== null) { scrollTo({ top: y, behavior: 'instant' }); frame(); return; }
-const i = sceneOf(location.hash);
-jump(Math.max(0, i), 0, 'link');
-});
-addEventListener('hashchange', () => { const i = sceneOf(location.hash); if (on && i >= 0 && SC[i] !== SC[at]) jump(i, 0, 'link'); });
-addEventListener('focusin', (e) => {
-if (!on) return;
-const t = e.target;
-if (foot && foot.contains(t)) { const n = STOP.length - 1; if (now !== n) jump(...STOP[n]); return; }
-const el = t.closest && t.closest('.scene'), i = SC.findIndex((s) => s.el === el);
-if (i >= 0 && i !== at) jump(i, 0, 'link');
-});
-const hero = $('#top .tx');
-let run = 0;
-const open = () => {
-const id = ++run;
-intro = true;
-root.classList.add('opening');
-cs.v.set(0);
-const kids = [...hero.children];
-kids.forEach((k) => { k.style.opacity = 0; });
-const t0 = performance.now() + 500, D = 2500;
-const fly = (n) => {
-if (id !== run) return;
-const p = cl((n - t0) / D);
-W.v = p < .5 ? 16 * p ** 5 : 1 - ((-2 * p + 2) ** 5) / 2;
-paint();
-if (p < 1 && at === 0 && on) { requestAnimationFrame(fly); return; }
-cs.v.set(W.v); intro = false; root.classList.remove('opening');
-kids.forEach((k, i) => { k.style.opacity = ''; k.animate([{ opacity: 0, transform: 'translateY(28px)' }, { opacity: 1, transform: 'none' }], { duration: 1000, delay: i * 110, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' }); });
-frame();
-};
-requestAnimationFrame(fly);
-};
-const want = () => !reduce.matches && !phoneMQ.matches && innerHeight >= 500 && innerWidth >= 300 && !(hover.matches && outerWidth / innerWidth >= 1.8);
-const setMode = (cine, first = false) => {
-const keep = at >= 0 ? SC[at] : SC.find((s) => s.el.getBoundingClientRect().bottom > innerHeight * .3) || SC[0];
-on = cine;
-root.classList.toggle('cine', cine);
-if (cine) {
-history.scrollRestoration = 'manual';
-layout();
-at = -1;
-const i = first ? Math.max(0, sceneOf(location.hash)) : SC.indexOf(keep);
-scrollTo({ top: pos(i, 0), behavior: 'instant' });
-frame();
-if (first && i === 0) open();
-if (first && i > 0) {
-const again = () => requestAnimationFrame(() => { if (on && sceneOf(location.hash) === i && at !== i) jump(i, 0, 'link'); });
-if (document.readyState === 'complete') again(); else addEventListener('load', again, { once: true });
+const req = () => { if (!raf) raf = requestAnimationFrame(frame); };
+function setMode() {
+const s = still();
+root.classList.toggle('no-motion', s);
+root.classList.toggle('short', short());
+if (!live) { addEventListener('scroll', req, { passive: true }); addEventListener('resize', req); live = true; }
+layoutTape();
+if (s) { hero22(AP); $$('.hl').forEach(h => h.classList.add('on')); descentFrame(); dawn.style.opacity = ''; }
+else frame();
 }
-return;
-}
-run++; intro = false; boxes(false); root.classList.remove('opening');
-for (const s of [...live]) live.delete(s);
-main.style.height = '';
-for (const e of [cam, foot, drum, film, endTx, endFree, ...words, ...proof, ...$$('#top .tx > *')]) if (e) { e.style.transform = ''; e.style.opacity = ''; }
-if (hz) { hz.style.translate = ''; hz.style.removeProperty('--sh'); }
-SC.forEach((s) => s.el.classList.remove('on', 'past', 'next'));
-delete root.dataset.scene; delete root.dataset.step;
-at = -1;
-if (!first && keep) keep.el.scrollIntoView({ block: 'start' });
-};
-if (hover.matches && !reduce.matches) addEventListener('pointermove', (e) => { if (!on) return; mx.go(e.clientX / innerWidth * 2 - 1); my.go(e.clientY / innerHeight * 2 - 1); }, { passive: true });
-const sm = (x) => { x = cl(x); return x * x * (3 - 2 * x); };
-const how = $('#how'), insEl = $('#ins'), topicsEl = $('#topics'), tape = $('#tape'), tdots = $$('#dots i');
-const walks = [
-how && { el: how, words: words.map((w) => [w]), bars: tdots, screens: (p) => { film.style.transform = `translate3d(0,${(-p * 100).toFixed(2)}%,0)`; } },
-insEl && { el: insEl, words: $$('li', insEl).map((li) => [$('h3', li), $('p', li)]), bars: $$('.vd i', insEl), shots: $$('.sc > img', insEl) },
-].filter(Boolean).map((w) => ({ ...w, n: w.words.length, screens: w.screens || ((p) => w.shots.forEach((e, j) => { e.style.transform = `translate3d(0,${((j - p) * 100).toFixed(2)}%,0)`; })) }));
-const top = (e) => e.getBoundingClientRect().top + scrollY;
-let tv = 1, tf = 0, cur = -1, svh = 0, howY = 0, lt = 0, rh = 50, pt = 0, tw = 0;
-const tsize = () => {
-const m = $('.marks i'); svh = m ? m.offsetHeight : innerHeight;
-for (const w of walks) { w.y = top(w.el); w.s = w.el.offsetHeight / w.n; }
-howY = how ? top(how) : svh;
-if (tape && rows.length) {
-rh = rows[0].offsetHeight; lt = top(tape);
-const off = lt - top(topicsEl), k0 = Math.max(2, Math.floor((svh * .56 - off) / rh));
-pt = off + k0 * rh;
-topicsEl.style.setProperty('--pt', `${pt}px`);
-rows.forEach((e, i) => e.classList.toggle('sn', i > k0));
-lt = top(tape);
-}
-tw = innerWidth;
-};
-const tdraw = () => {
-tf = 0;
-if (!tel) return;
-const y = Math.max(0, scrollY);
-const t = sm((y + svh - howY) / svh);
-cam.style.transform = `translate3d(0,${(-(cam.offsetHeight - $('#world').offsetHeight) * tv).toFixed(1)}px,0)`;
-soft.style.opacity = t.toFixed(3);
-dim.style.opacity = (t * .68).toFixed(3);
-for (const w of walks) {
-if (y > w.y + w.s * w.n || y + svh < w.y) continue;
-const r = cl((y - w.y) / w.s, 0, w.n - 1), k = Math.floor(r), p = Math.min(w.n - 1, k + sm((r - k - .06) / .88));
-w.screens(p);
-w.words.forEach((e, j) => { const d = j - p, o = cl(1 - Math.abs(d) * 1.9).toFixed(3), tr = `translate3d(0,${(d * 64).toFixed(1)}px,0)`; for (const x of e) { x.style.opacity = o; x.style.transform = tr; } });
-const on2 = Math.round(p); w.bars.forEach((e, j) => e.classList.toggle('on', j === on2));
-}
-if (tape && rows.length) {
-const n = cl(Math.floor((y + pt - lt + rh / 2) / rh), 0, rows.length - 1);
-if (n !== cur) {
-if (rows[cur]) rows[cur].classList.remove('on');
-rows[n].classList.add('on'); cur = n;
-const r = rows[n].dataset, c = +r.k;
-nm.textContent = r.sec;
-ct.textContent = `${c} topic${c > 1 ? 's' : ''}, ${(+r.sq).toLocaleString('en-GB').replace(',', '\u00a0')} questions`;
-}
-}
-};
-const task = () => { if (!tf) tf = requestAnimationFrame(tdraw); };
-addEventListener('scroll', task, { passive: true });
-const seenPanel = 'IntersectionObserver' in window && new IntersectionObserver((es) => { if (tel) boxes(es[es.length - 1].isIntersecting && !reduce.matches); });
-let trun = 0;
-const topen = () => {
-const id = ++trun, kids = [...$$('#top .tx > *')];
-kids.forEach((k) => { k.style.opacity = 0; });
-const t0 = performance.now() + 450, D = 2300;
-const fly = (n) => {
-if (id !== trun) return;
-const p = scrollY > 60 ? 1 : cl((n - t0) / D);
-tv = p < .5 ? 16 * p ** 5 : 1 - ((-2 * p + 2) ** 5) / 2;
-tdraw();
-if (p < 1) { requestAnimationFrame(fly); return; }
-root.classList.remove('opening');
-kids.forEach((k, i) => { k.style.opacity = ''; k.animate([{ opacity: 0, transform: 'translateY(24px)' }, { opacity: 1, transform: 'none' }], { duration: 900, delay: i * 100, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' }); });
-};
-tv = 0; tdraw(); root.classList.add('opening');
-requestAnimationFrame(fly);
-};
-const setTel = (v, first = false) => {
-tel = v;
-root.classList.toggle('tel', v);
-if (v) {
-tsize(); cur = -1; tdraw();
-if (seenPanel) seenPanel.observe($('#panel')); else boxes(!reduce.matches);
-if (first && scrollY < 60) topen();
-return;
-}
-trun++; tv = 1; root.classList.remove('opening');
-if (seenPanel) seenPanel.disconnect();
-boxes(false);
-for (const e of [cam, soft, dim, film, ...words, ...walks.flatMap((w) => [...w.words.flat(), ...(w.shots || [])]), ...$$('#top .tx > *')]) if (e) { e.style.transform = ''; e.style.opacity = ''; }
-walks.forEach((w) => w.bars.forEach((e) => e.classList.remove('on')));
-rows.forEach((e) => e.classList.remove('sn', 'on'));
-if (topicsEl) topicsEl.style.removeProperty('--pt');
-};
-const wantTel = () => !reduce.matches && phoneMQ.matches && innerHeight >= 500 && innerWidth >= 300;
-const choose = () => {
-const t = wantTel();
-if (t !== tel) { if (t) { if (on) setMode(false); setTel(true); } else { setTel(false); if (want()) setMode(true); } return true; }
-if (want() !== on && !tel) { setMode(!on); return true; }
-return false;
-};
-addEventListener('resize', () => {
-if (choose()) return;
-if (tel) { if (innerWidth !== tw || $('.marks i').offsetHeight !== svh) { tsize(); cur = -1; } task(); return; }
-if (!on) return;
-const s = SC[at], f = s ? (scrollY - s.y) / s.len : 0;
-rowH = 0; layout();
-if (s) scrollTo({ top: s.y + f * s.len, behavior: 'instant' });
-paint(); if (sTape.x !== null) sTape.draw(sTape.x); if (sFoot.x !== null) sFoot.draw(sFoot.x); ask();
-});
-reduce.addEventListener('change', choose);
-phoneMQ.addEventListener('change', choose);
-addEventListener('pageshow', () => { if (on) frame(); if (tel) task(); });
-const grew = () => { if (tel) { tsize(); task(); } else ask(); };
-document.querySelectorAll('details').forEach((d) => d.addEventListener('toggle', grew));
-if (chain) chain.addEventListener('click', () => requestAnimationFrame(grew));
-if (document.fonts) document.fonts.ready.then(() => { if (tel) { tsize(); task(); } });
-addEventListener('load', () => { if (tel) { tsize(); task(); } });
-if (root.classList.contains('tel') && wantTel()) setTel(true, true);
-else { root.classList.remove('tel'); setMode(root.classList.contains('cine') && want(), true); }
+sysReduce.addEventListener('change', setMode); shortMQ.addEventListener('change', setMode);
+setMode();
+rollHero();
 })();
