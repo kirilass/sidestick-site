@@ -26,12 +26,12 @@ Sidestick PRO is for pilots preparing for an A320 type rating, an airline assess
 
 ## Questions people ask
 
-- Where do the answers come from? Aircraft answers are checked against the FCOM, AFM or FCTM; weather and ATC answers against ICAO, WMO and EASA rules; ATPL revision against the textbook facts. The explanation is in our own words and, where a document applies, names the section to read.
-- Is Sidestick PRO made by Airbus? No. We are not affiliated with or endorsed by Airbus. The manuals are cited for reference only, by their section codes.
-- Do I need an account to try it? No. A set of free questions from every topic works without an account. You sign in only to buy full access.
-- Can I use it on iPhone and iPad? Yes, with one account, and soon in your browser. One device is active at a time; your progress syncs to the others.
-- Does it work offline? Yes. The bank downloads once; tests, exams and explanations then work without a connection. Comments load when you are back online.
-- What if I find a mistake? Press the report button on the question and say what is wrong. Our team checks every report.
+- Where do the answers come from? We check answers about the aircraft against the FCOM, AFM and FCTM, and answers about weather and ATC against ICAO, WMO and EASA rules. ATPL revision is checked against the textbooks. We write every explanation ourselves and name the section to read wherever a document applies.
+- Is Sidestick PRO made by Airbus? No, and we are not affiliated with or endorsed by Airbus. We only refer to the manuals by their section codes, so you know where to look.
+- Do I need an account to try it? No. Every topic has free questions that work without an account. You only sign in when you want to buy full access.
+- Can I use it on iPhone and iPad? Yes, with one account. The browser version is coming soon. You can be active on one device at a time, and your progress follows you to the others.
+- Does it work offline? Yes. Once the bank has downloaded, tests, exams and explanations all work without a connection. Comments load when you are back online.
+- What if I find a mistake? Press the report button on the question and tell us what is wrong. Our team checks every report.
 
 ## Plans
 
