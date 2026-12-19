@@ -151,6 +151,20 @@ H = innerHeight;
 let y = 0;
 for (const s of SC) { s.h = Math.round(H * .6); s.y = y; s.len = s.h * s.n; y += s.len; }
 main.style.height = `${y + H}px`;
+faqPlace();
+};
+const faqIn = $('#faq .in');
+const faqPlace = () => {
+if (!faqIn) return;
+faqIn.classList.remove('placed');
+if (!on) return;
+const kids = [...faqIn.children], cs = getComputedStyle(faqIn);
+if (!kids.length) return;
+const pt = parseFloat(cs.paddingTop), pb = parseFloat(cs.paddingBottom);
+const tall = Math.max(...kids.map((k) => k.getBoundingClientRect().bottom)) - Math.min(...kids.map((k) => k.getBoundingClientRect().top));
+const open = $$('details[open]', faqIn).reduce((a, d) => { const ds = getComputedStyle(d); return a + d.getBoundingClientRect().height - $('summary', d).getBoundingClientRect().height - parseFloat(ds.borderTopWidth) - parseFloat(ds.borderBottomWidth); }, 0);
+faqIn.style.setProperty('--faq-top', `${Math.round(pt + Math.max(0, (innerHeight - pt - pb - (tall - open)) / 2))}px`);
+faqIn.classList.add('placed');
 };
 const pos = (i, k) => SC[i].y + SC[i].h * (k + .5);
 const inner = (s) => s && s.el.hasAttribute('data-inner') && s.el.scrollHeight - s.el.clientHeight >= 48;
@@ -311,7 +325,7 @@ if (document.readyState === 'complete') again(); else addEventListener('load', a
 }
 return;
 }
-run++; intro = false; boxes(false); root.classList.remove('opening');
+run++; intro = false; boxes(false); root.classList.remove('opening'); faqPlace();
 for (const s of [...live]) live.delete(s);
 main.style.height = '';
 for (const e of [cam, foot, drum, film, endTx, endFree, ...words, ...proof, ...$$('#top .tx > *')]) if (e) { e.style.transform = ''; e.style.opacity = ''; }
@@ -428,8 +442,45 @@ phoneMQ.addEventListener('change', choose);
 addEventListener('pageshow', () => { if (on) frame(); if (tel) task(); });
 const grew = () => { if (tel) { tsize(); task(); } else ask(); };
 document.querySelectorAll('details').forEach((d) => d.addEventListener('toggle', grew));
+const FAQ_OPEN = 280, FAQ_SHUT = 220, FAQ_EASE = 'cubic-bezier(.25, .75, .3, 1)';
+$$('details').forEach((d) => {
+const sum = $('summary', d), body = $('p', d), x = $('svg', d);
+if (!sum || !body || !d.animate) return;
+const turn = () => { const t = x ? getComputedStyle(x).transform : 'none'; if (t === 'none') return 0; const m = t.match(/-?[\d.]+(?:e-?\d+)?/g); return Math.atan2(+m[1], +m[0]) * 180 / Math.PI || 0; };
+let run = null;
+const play = (open) => {
+const from = d.getBoundingClientRect().height, o0 = run ? +getComputedStyle(body).opacity : open ? 0 : 1; // a closed answer's words are not drawn: they start from 0
+const r0 = turn();
+if (run) run.all.forEach((a) => a.cancel());
+d.dataset.x = open ? 'open' : 'shut';
+if (open) d.open = true;
+const cs = getComputedStyle(d);
+const full = d.getBoundingClientRect().height;
+const shut = sum.getBoundingClientRect().height + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
+const to = open ? full : shut;
+const ms = (open ? FAQ_OPEN : FAQ_SHUT) * cl(Math.abs(to - from) / Math.max(1, full - shut), .35, 1);
+d.style.overflow = 'hidden';
+const o = { duration: ms, easing: FAQ_EASE, fill: 'both' };
+const h = d.animate({ height: [`${from}px`, `${to}px`] }, o);
+const me = run = { h, all: [h, body.animate({ opacity: [o0, open ? 1 : 0] }, o), ...(x ? [x.animate({ transform: [`rotate(${r0}deg)`, `rotate(${open ? 45 : 0}deg)`] }, o)] : [])] };
+me.h.onfinish = () => {
+if (run !== me) return;
+run = null;
+if (!open) d.open = false;
+me.all.forEach((a) => a.cancel());
+d.style.overflow = ''; delete d.dataset.x;
+grew();
+};
+grew();
+};
+sum.addEventListener('click', (e) => {
+if (reduce.matches) return;
+e.preventDefault();
+play(run ? d.dataset.x !== 'open' : !d.open);
+});
+});
 if (chain) chain.addEventListener('click', () => requestAnimationFrame(grew));
-if (document.fonts) document.fonts.ready.then(() => { if (tel) { tsize(); task(); } });
+if (document.fonts) document.fonts.ready.then(() => { if (tel) { tsize(); task(); } if (on) faqPlace(); });
 addEventListener('load', () => { if (tel) { tsize(); task(); } });
 if (root.classList.contains('tel') && wantTel()) setTel(true, true);
 else { root.classList.remove('tel'); setMode(root.classList.contains('cine') && want(), true); }
